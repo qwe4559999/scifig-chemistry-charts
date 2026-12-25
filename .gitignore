@@ -14,3 +14,13 @@ outputs/
 outputs/workbench_saved/
 .DS_Store
 Thumbs.db
+
+# Optional addons — build outputs, upstream non-redistributable sources, and local runs
+addons/diffax-runner/source/DIFFaX.*
+addons/diffax-runner/source/data.sfc
+addons/diffax-runner/workbench_runs/
+addons/diffax-runner/experiments/
+addons/chem-editor/node_modules/
+addons/chem-editor/dist/
+addons/zeolite-cages/dist/
+*.cdx

@@ -206,7 +206,11 @@ def cmd_probe(a):
 def cmd_doctor(a):
     import matplotlib
     from matplotlib import font_manager
-    import pymupdf
+    try:
+        import pymupdf
+        pymupdf_ver = pymupdf.__version__
+    except ImportError:
+        pymupdf_ver = None
 
     a_root = theme_mod.assets_root()
     studio_root = Path(__file__).resolve().parents[1]
@@ -217,7 +221,7 @@ def cmd_doctor(a):
         "version": __version__,
         "python": sys.version.split()[0],
         "matplotlib": matplotlib.__version__,
-        "pymupdf": pymupdf.__version__,
+        "pymupdf": pymupdf_ver,
         "assets_root": str(a_root),
         "assets_ok": a_root.exists(),
         "themes": sorted(p.stem for p in (a_root / "themes").glob("*.json")) if a_root.exists() else [],

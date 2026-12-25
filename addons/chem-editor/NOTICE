@@ -1,0 +1,16 @@
+SciFigStudio Chem Editor Addon — Third-Party Notices
+
+This addon wraps the following open-source libraries (installed via npm; not vendored in git):
+
+1. EPAM Ketcher (ketcher-core, ketcher-react, ketcher-standalone, ketcher-macromolecules v3.21.0)
+   Copyright (c) EPAM Systems
+   License: Apache License, Version 2.0 (https://www.apache.org/licenses/LICENSE-2.0)
+   Source: https://github.com/epam/ketcher
+
+2. React & ReactDOM (v18.3.1)
+   Copyright (c) Meta Platforms, Inc. and affiliates.
+   License: MIT License
+
+3. Vite (v8.4.6)
+   Copyright (c) Evan You & Vite Contributors
+   License: MIT License

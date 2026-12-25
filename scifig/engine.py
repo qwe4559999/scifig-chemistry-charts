@@ -19,7 +19,7 @@ from matplotlib.patches import Patch, Rectangle
 from matplotlib.ticker import AutoMinorLocator, FormatStrFormatter, MultipleLocator
 from PIL import Image
 
-from . import __version__, readers, theme as theme_mod
+from . import __version__, readers, theme as theme_mod, editing
 
 
 # ---------------------------------------------------------------- gradient legend handler
@@ -99,6 +99,10 @@ def merge_preset(spec: dict) -> dict:
         base = {k: v for k, v in preset.items() if k in ("style", "layout", "figure", "axes_defaults")}
         base.update(out)
         st = dict(preset.get("style", {}))
+        # Large reference reproductions use a deliberate enlargement. An ordinary
+        # paper-width chart must not inherit the large sheet's 2.55x typography.
+        if st.get("scale",1)>1.6 and spec.get("figure",{}).get("width_in",10)<=7.25:
+            st["scale"]=1.0
         st.update(out.get("style", {}))
         out["style"] = st
         ly = dict(preset.get("layout", {}))
@@ -396,6 +400,7 @@ def _apply_axis(ax, axis_cfg: dict, which: str, th: dict):
             loc.set_minor_locator(AutoMinorLocator())
     if axis_cfg.get("hide"):
         (ax.xaxis if which == "x" else ax.yaxis).set_visible(False)
+    editing.apply_axis(ax,axis_cfg,which,th)
 
 
 def _style_axes(ax, panel: dict, th: dict):
@@ -437,6 +442,14 @@ def _style_axes(ax, panel: dict, th: dict):
 
 # ---------------------------------------------------------------- plot primitives
 def _plot(ax, data, pl, th, pal, idx):
+    if pl.get("visible") is False:
+        return []
+    before={id(t) for t in ax.get_children()}
+    result=_plot_impl(ax,data,pl,th,pal,pl.get('_edit_order',idx))
+    editing.bind_artists(ax,pl,before)
+    return result
+
+def _plot_impl(ax, data, pl, th, pal, idx):
     kind = pl.get("type", "line")
     lw = pl.get("lw", th["line"]["data"])
     ls = pl.get("ls", "-")
@@ -519,7 +532,9 @@ def _plot(ax, data, pl, th, pal, idx):
             base = _col(data[pl["data"]], base)
         fc = theme_mod.resolve_color(pl.get("color"), pal, idx)
         if pl.get("gradient"):
-            _gradient_fill(ax, x, y, base, fc, pl.get("alpha", 0.9), z)
+            im=_gradient_fill(ax, x, y, base, fc, pl.get("alpha", 0.9), z)
+            if im is not None and pl.get("_edit_id"):
+                im._fill_vertices=x,y,base
         else:
             ax.fill_between(x, base, y, color=fc, alpha=pl.get("alpha", 0.85), linewidth=0, zorder=z, label=pl.get("label"))
         if pl.get("edge"):
@@ -648,12 +663,12 @@ def _plot(ax, data, pl, th, pal, idx):
         return []
 
     if kind == "hline":
-        return [ax.axhline(pl["y"], color=color, lw=lw, ls=ls, zorder=z)]
+        return [ax.axhline(pl["y"], xmin=pl.get("xmin",0), xmax=pl.get("xmax",1),color=color, lw=lw, ls=ls, zorder=z)]
     if kind == "vline":
         ymin, ymax = pl.get("ymin", 0.0), pl.get("ymax", 1.0)
         return [ax.axvline(pl["x"], ymin=ymin, ymax=ymax, color=color, lw=lw, ls=ls, zorder=z)]
     if kind == "axvspan":
-        ax.axvspan(pl["x0"], pl["x1"], color=color, alpha=pl.get("alpha", 0.15), lw=0, zorder=0)
+        ax.axvspan(pl["x0"], pl["x1"], ymin=pl.get("ymin",0), ymax=pl.get("ymax",1),color=color, alpha=pl.get("alpha", 0.15), lw=0, zorder=pl.get('zorder',0))
         return []
     if kind == "text":
         txt = pl.get("text", "")
@@ -665,7 +680,7 @@ def _plot(ax, data, pl, th, pal, idx):
                 [pl["xy"][0], lx], [pl["xy"][1], ly],
                 color=pl.get("leader_color", "black"),
                 lw=pl.get("leader_lw", th["line"]["thin"] * 1.4),
-                ls=pl.get("leader_ls", "--"),
+                ls=pl.get("leader_ls", "--"),transform=ax.transAxes if pl.get('coords')=='axes' else ax.transData,
                 solid_capstyle="butt", zorder=4.5,
             )
         trans = ax.transAxes if pl.get("coords") == "axes" else ax.transData
@@ -685,7 +700,7 @@ def _plot(ax, data, pl, th, pal, idx):
                 arrowstyle=pl.get("style", "->"), color=color,
                 lw=pl.get("lw", th["line"]["thin"]), shrinkA=0, shrinkB=0,
             ),
-            zorder=6,
+            zorder=pl.get("zorder",6),
         )
         return []
     raise ValueError(f"unknown plot type: {kind}")
@@ -1061,7 +1076,7 @@ def _build_subpanels(panel: dict, fig, rect: list, data: dict, th: dict, pal: di
             ax.tick_params(axis="x", which="both", bottom=show_inner_ticks, top=False, labelbottom=False)
 
         # Y axis: per-subpanel y config
-        sub_ycfg = dict(sub.get("y") or {})
+        sub_ycfg = {**{k:v for k,v in ycfg.items() if k not in ('ticks','lim','label')},**(sub.get('y') or {})}
         sub_ycfg.pop("label", None)
         if "ticks" not in sub_ycfg and "ticks" in ycfg:
             sub_ycfg["ticks"] = ycfg["ticks"]
@@ -1074,7 +1089,7 @@ def _build_subpanels(panel: dict, fig, rect: list, data: dict, th: dict, pal: di
 
         # Optional per-subpanel sample label
         s_lbl = sub.get("sample_label")
-        if s_lbl:
+        if s_lbl and not (isinstance(s_lbl,dict) and s_lbl.get('visible') is False):
             if isinstance(s_lbl, str):
                 s_lbl = {"text": s_lbl}
             loc = s_lbl.get("loc", "upper right")
@@ -1092,6 +1107,7 @@ def _build_subpanels(panel: dict, fig, rect: list, data: dict, th: dict, pal: di
                 ha=ha, va=va, fontsize=sz, color=s_lbl.get("color", "black"),
                 fontweight=s_lbl.get("weight", th["font"]["weight"]), zorder=6,
             )
+            editing.style_text(ax.texts[-1],s_lbl,fig)
 
         # Optional per-subpanel legend
         if sub.get("legend"):
@@ -1211,7 +1227,7 @@ def _build_montage(panel: dict, fig, rect: list, base_dir: Path, th: dict):
         if not ltr and c == 0 and r < len(row_letters):
             rl = row_letters[r]
             ltr = rl if isinstance(rl, dict) else {"text": str(rl)}
-        if ltr:
+        if ltr and not (isinstance(ltr,dict) and ltr.get("visible") is False):
             ld = ltr if isinstance(ltr, dict) else {"text": str(ltr)}
             ax.text(
                 ld.get("x", 0.05), ld.get("y", 0.94), ld["text"],
@@ -1222,10 +1238,12 @@ def _build_montage(panel: dict, fig, rect: list, base_dir: Path, th: dict):
                 bbox=ld.get("bbox"),
                 zorder=8,
             )
+            ax.texts[-1]._tile_kind='letter'
+            editing.style_text(ax.texts[-1],ld,fig)
 
         # Element badge (e.g. Si, Al, Cu)
         badge = cfg.get("badge")
-        if badge:
+        if badge and not (isinstance(badge,dict) and badge.get("visible") is False):
             bd = badge if isinstance(badge, dict) else {"text": str(badge)}
             ax.text(
                 bd.get("x", 0.94), bd.get("y", 0.94), bd["text"],
@@ -1236,16 +1254,19 @@ def _build_montage(panel: dict, fig, rect: list, base_dir: Path, th: dict):
                 bbox=bd.get("bbox"),
                 zorder=8,
             )
+            ax.texts[-1]._tile_kind='badge'
+            editing.style_text(ax.texts[-1],bd,fig)
 
         # Scale bar
         sb = cfg.get("scale_bar")
-        if sb:
+        if sb and sb.get("visible",True):
             frac = float(sb.get("frac", 0.22))
             x0 = float(sb.get("x", 0.08))
             y0 = float(sb.get("y", 0.08))
             col_sb = sb.get("color", "white")
             lw_sb = float(sb.get("lw", 2.2))
             ax.plot([x0, x0 + frac], [y0, y0], transform=ax.transAxes, color=col_sb, lw=lw_sb, solid_capstyle="butt", zorder=8)
+            ax.lines[-1]._tile_kind='scale_bar'
             if sb.get("text"):
                 ax.text(
                     x0 + frac / 2.0, y0 + float(sb.get("text_dy", 0.03)), sb["text"],
@@ -1253,7 +1274,9 @@ def _build_montage(panel: dict, fig, rect: list, base_dir: Path, th: dict):
                     fontsize=sb.get("size", th["size"].get("annot", 7.1)),
                     color=col_sb, fontweight=th["font"]["weight"], zorder=8,
                 )
+                ax.texts[-1]._tile_kind='scale_bar'
 
+        if cfg.get("visible") is False:ax.set_visible(False)
         axes.append(ax)
     return axes
 
@@ -1324,6 +1347,7 @@ def _add_inset(fig, parent_ax, panel: dict, rect: list, data: dict, th: dict, pa
 
 # ---------------------------------------------------------------- legend with aligned note
 def _add_legend(ax, handles: list, lg: dict, th: dict, pal: dict):
+    if lg.get('visible') is False:return None
     use = [h for h in handles if getattr(h, "get_label", None) and not str(h.get_label()).startswith("_")]
     if lg.get("proxies"):
         use = []
@@ -1360,10 +1384,19 @@ def _add_legend(ax, handles: list, lg: dict, th: dict, pal: dict):
     if lg.get("title"):
         kwargs["title"] = lg["title"]
     leg = ax.legend(handles=use, **kwargs)
-    for txt in leg.get_texts():
-        txt.set_fontweight(th["font"]["weight"])
+    for i,txt in enumerate(leg.get_texts()):
+        txt.set_fontweight(lg.get('weight',th["font"]["weight"]))
+        if lg.get('family'): txt.set_fontfamily(lg['family'])
+        if lg.get('color'): txt.set_color(lg['color'])
+        if lg.get('entries') and i<len(lg['entries']) and lg['entries'][i]:txt.set_text(lg['entries'][i])
+    if lg.get('title'):
+        leg.get_title().set_fontsize(lg.get('titlesize',fs))
+        leg.get_title().set_fontweight(lg.get('weight',th['font']['weight']))
     if lg.get("frameon"):
-        leg.get_frame().set_linewidth(th["line"]["thin"])
+        leg.get_frame().set_linewidth(lg.get('frame_lw',th["line"]["thin"]))
+        if lg.get('facecolor'):leg.get_frame().set_facecolor(lg['facecolor'])
+        if lg.get('edgecolor'):leg.get_frame().set_edgecolor(lg['edgecolor'])
+        if 'alpha' in lg:leg.get_frame().set_alpha(lg['alpha'])
 
     notes = lg.get("notes") or ([lg["note"]] if lg.get("note") else [])
     if notes and hasattr(leg, "_legend_box") and leg._legend_box is not None:
@@ -1421,7 +1454,9 @@ def build(spec: dict) -> plt.Figure:
     layout = spec.get("layout", {})
     base_dir = Path(spec.get("_base", "."))
 
-    for panel in spec.get("panels", []):
+    for panel_index,panel in enumerate(spec.get("panels", [])):
+        start_text=len(fig.texts)
+        start_axes=len(fig.axes)
         rect = _panel_rect(panel, layout)
         axes, handles = [], []
         broken = False
@@ -1439,6 +1474,8 @@ def build(spec: dict) -> plt.Figure:
                     fontweight=th["font"]["weight"],
                     ha="left", va="bottom",
                 )
+            editing.finish_panel(panel,axes,rect,fig,start_text,th)
+            for t in fig.texts[start_text:]:t._studio_panel=panel_index
             continue
 
         if panel.get("subpanels"):
@@ -1539,8 +1576,9 @@ def build(spec: dict) -> plt.Figure:
                 lab.set_ha(panel.get("tick_ha", "right"))
 
         if panel.get("grid"):
+            gs=panel.get('grid_style',{})
             for a in (axes if broken else [ax]):
-                a.grid(True, lw=th["line"]["thin"], color="#000000", alpha=0.25, zorder=0)
+                a.grid(True,axis=gs.get('axis','both'), lw=gs.get('lw',th["line"]["thin"]), color=gs.get('color',"#000000"),ls=gs.get('ls','-'), alpha=gs.get('alpha',0.25), zorder=0)
 
         if panel.get("letter"):
             lt = panel["letter"] if isinstance(panel["letter"], dict) else {"text": panel["letter"]}
@@ -1582,7 +1620,12 @@ def build(spec: dict) -> plt.Figure:
                     if lo_ - 1e-9 <= mid <= hi_ + 1e-9:
                         pax = a
                         break
-            _add_inset(fig, pax, panel, rect, data, th, pal, len(panel.get("plots", [])))
+            inset=_add_inset(fig, pax, panel, rect, data, th, pal, len(panel.get("plots", [])))
+            if inset is not None and icfg.get('visible') is False:inset.set_visible(False)
+        editing.finish_panel(panel,axes,rect,fig,start_text,th)
+        if panel.get('visible') is False:
+            for a in fig.axes[start_axes:]:a.set_visible(False)
+        for t in fig.texts[start_text:]:t._studio_panel=panel_index
     return fig
 
 
@@ -1622,6 +1665,8 @@ def render(
         "data": prov,
         "ops": spec.get("ops", []),
         "ops_applied": ops_applied,
+        "powder":spec.get('powder'),
+        "display_transforms":[[{k:v for k,v in pl.items() if k in ('data','x','y','scale','offset','visible')} for pl in panel.get('plots',[]) if 'data' in pl] for panel in spec.get('panels',[])],
         "rendered_at": datetime.now(timezone.utc).isoformat(),
     }
     (base / f"{stem}.provenance.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding="utf-8")

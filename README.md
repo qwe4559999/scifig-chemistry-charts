@@ -22,11 +22,16 @@ An Origin-free, declarative scientific figure engine (`scifig`), 9-type chemistr
 
 ## Quick Install & Launch (3 Paths)
 
-### Path A — Zero-Install Desktop GUI (GitHub Release)
+### Path A — Zero-Install Desktop GUI / One-Click Group Launcher
 
-1. Download **`SciFigStudio-Workbench-v2.1.0-win64.zip`** from [**GitHub Releases**](https://github.com/qwe4559999/scifig-chemistry-charts/releases) (macOS / Linux: download `SciFigStudio-Workbench-v2.1.0-<macos|linux>-portable.tar.gz`).
-2. Extract the archive and double-click **`SciFigStudio-Workbench.exe`** (macOS / Linux: run `./launch_workbench.sh`).
+1. **GitHub Release (Zero-Install)**: Download **`SciFigStudio-Workbench-v2.2.0-win64.zip`** from [**GitHub Releases**](https://github.com/qwe4559999/scifig-chemistry-charts/releases) (macOS / Linux: download `SciFigStudio-Workbench-v2.2.0-<macos|linux>-portable.tar.gz`), extract, and double-click **`SciFigStudio-Workbench.exe`** (or `./launch_workbench.sh`).
+2. **One-Click Group Launcher (Auto-Venv & Addon Discovery)**: Run **`启动组内科研工作台.cmd`** on Windows or `python scripts/lab_launcher.py` (supports `--check`, `--update`, `--data-dir <path>`, and `--start {chart,structure,diffax,cages}`).
 3. Your browser opens automatically at `http://127.0.0.1:8765/` (auto-picks a free port if `8765` is busy) with 3 synthetic demos ready to try.
+
+> **What's New in `v2.2.0`**:
+> - **Redesigned Modular White-Canvas UI** (`studio.js`, `fields.js`, `properties.js`, `pick.js`, `tools.js`, `calc.js`): Direct artist hit-testing (`scifig/editing.py`) across curves, axes, ticks, arrows, fills, subpanels, insets & montage tiles; 60-step Undo/Redo; collapsible sidebars; `strict_pass` QA (including legend-data overlap check); and `display_transforms` recorded in `.provenance.json`.
+> - **Unified Powder XRD Plotting (`scifig/powder.py`)**: Stacked spectra share **one common display scale** (`common_scale = 1 / max(all)`) + additive vertical offsets (no per-trace normalization distorting relative intensities), plus explicit window-normalized shape overlays.
+> - **Optional Plugin Architecture (`scifig/desktop.py`) & Security Hardening**: Same-origin verification, 16 MB POST cap, `is_relative_to()` static path guard, and graceful discovery of optional addons under `addons/` (`chem-editor`, `zeolite-cages`, `diffax-runner`) or via `SCIFIG_CHEM_DIST`, `SCIFIG_CAGES_HTML`, `SCIFIG_DIFFAX_DIR`, and `SCIFIG_DATA_DIR`. Core SciFigStudio boots cleanly with zero addons installed.
 
 ---
 

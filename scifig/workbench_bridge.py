@@ -24,7 +24,7 @@ import numpy as np
 import pandas as pd
 from matplotlib.text import Text as MplText
 
-from . import __version__, blind_planner, engine, qa as qa_mod, theme as theme_mod
+from . import __version__, blind_planner, desktop, editing, engine, powder, qa as qa_mod, theme as theme_mod
 
 
 def _bundle_root() -> Path:
@@ -230,6 +230,38 @@ def _scan_spec_entries() -> dict[str, list[dict]]:
         if saved:
             groups["saved"] = saved
 
+    ext_dir = desktop.data_dir()
+    if ext_dir is not None:
+        custom = []
+        for p in sorted(ext_dir.glob("*.json"), key=lambda x: _natural_key(x.stem)):
+            if p.name.endswith((".qa.json", ".provenance.json")):
+                continue
+            try:
+                raw = json.loads(p.read_text(encoding="utf-8"))
+            except Exception:
+                continue
+            if not isinstance(raw, dict) or not raw.get("panels"):
+                continue
+            custom.append({
+                "id": f"custom/{p.stem}",
+                "name": p.stem,
+                "group": "custom",
+                "chart": raw.get("chart", ""),
+                "theme": raw.get("theme", "origin-times-bold"),
+                "palette": raw.get("palette", "publication-pastel"),
+                "note": raw.get("_note", ""),
+                "path": str(p.resolve()),
+            })
+        if custom:
+            groups["custom"] = custom
+
+    j = desktop.get_jobs()
+    if j is not None:
+        try:
+            groups.update(j.entries())
+        except Exception:
+            pass
+
     return groups
 
 
@@ -266,6 +298,9 @@ def _ensure_spec_base(spec: dict, spec_id: str | None = None) -> dict:
     candidate_bases = []
     if out.get("_base"):
         candidate_bases.append(Path(out["_base"]))
+    ext_dir = desktop.data_dir()
+    if ext_dir is not None:
+        candidate_bases.append(ext_dir)
     candidate_bases.extend(_example_dirs())
     candidate_bases.extend([
         STUDIO_ROOT / "specs" / "main",
@@ -366,6 +401,9 @@ def get_catalog() -> dict:
 
     return {
         "default_spec_id": default_id,
+        "modules": desktop.capabilities(),
+        "powder_style": powder.profile(),
+        "defaults": {p["id"]: theme_mod.load_theme(p["id"]) for p in themes},
         "specs": specs,
         "themes": themes,
         "palettes": palettes,
@@ -378,6 +416,7 @@ def get_catalog() -> dict:
 def _filter_visible_spec(spec: dict) -> dict:
     """Deep copy spec and remove plot/legend/letter/sample_label items marked visible: false."""
     out = copy.deepcopy(spec)
+    editing.identify(out)
     for panel in out.get("panels", []):
         if "plots" in panel:
             panel["plots"] = [pl for pl in panel["plots"] if pl.get("visible", True) is not False]
@@ -1064,6 +1103,7 @@ def _run_figure_qa(spec: dict, fig: plt.Figure, rr, data_map: dict) -> tuple[dic
 
     qa_report = {
         "pass": len(errors) == 0 and len(overlaps) == 0,
+        "strict_pass": not (errors or overlaps or legend_data_hits),
         "text_count": len(text_boxes),
         "text_overlap_count": len(overlaps),
         "text_overlaps": overlaps[:20],
@@ -1100,7 +1140,7 @@ def _build_preflight(spec: dict, qa_rep: dict, min_font_pt: float, datasets: lis
     min_font_ok = min_font_pt >= 6.0 if min_font_pt > 0 else True
     deconv_checks = qa_rep.get("deconv_checks", [])
     deconv_ok = all(c["rel_err"] < 0.02 for c in deconv_checks) if deconv_checks else True
-    qa_pass = bool(qa_rep.get("pass", False))
+    qa_pass = bool(qa_rep.get("strict_pass", qa_rep.get("pass", False)))
     prov_ok = all(d["exists"] and bool(d["sha256_16"]) for d in datasets) if datasets else True
 
     checks = [
@@ -1199,6 +1239,7 @@ def render_state(spec: dict, spec_id: str | None = None, preview_dpi: int = 190)
             rr = fig.canvas.get_renderer()
             panel_maps = _map_panel_axes(merged_full, fig, data_map)
             handles = _extract_handles(merged_full, fig, rr, panel_maps, pal, th)
+            scene = editing.geometry(fig, rr, panel_maps, handles, merged_full)
             qa_rep, min_font_pt = _run_figure_qa(render_spec, fig, rr, data_map)
 
             # Cap preview width around 1600px so rendering stays snappy even for 8.5in specs
@@ -1231,6 +1272,9 @@ def render_state(spec: dict, spec_id: str | None = None, preview_dpi: int = 190)
         "dpi_preview": eff_dpi,
         "render_ms": elapsed_ms,
         "handles": handles,
+        "scene": scene,
+        "appearance": th,
+        "palette_values": pal,
         "qa": qa_rep,
         "preflight": preflight,
         "datasets": datasets,
@@ -2249,6 +2293,16 @@ def save_spec_file(spec: dict, spec_id: str | None = None, name: str | None = No
     # Make relative data paths absolute if saving into outputs/workbench_saved so it always reloads cleanly
     spec_with_base = _ensure_spec_base(spec, spec_id)
     base = Path(spec_with_base.get("_base", "."))
+    for panel in clean.get("panels", []):
+        images = panel.get("montage", {}).get("images", [])
+        for i, item in enumerate(images):
+            source = item if isinstance(item, str) else item.get("source", "")
+            if source and not Path(source).is_absolute():
+                absolute = str((base / source).resolve())
+                if isinstance(item, str):
+                    images[i] = absolute
+                else:
+                    item["source"] = absolute
     for _k, cfg in (clean.get("data") or {}).items():
         if isinstance(cfg, dict) and cfg.get("source"):
             sp = Path(cfg["source"])
@@ -2257,7 +2311,16 @@ def save_spec_file(spec: dict, spec_id: str | None = None, name: str | None = No
                 if resolved.exists():
                     cfg["source"] = str(resolved)
 
-    out_path.write_text(json.dumps(clean, ensure_ascii=False, indent=1), encoding="utf-8")
+    for num in range(1, 100000):
+        out_path = out_dir / (stem + ("" if num == 1 else f"_{num}") + ".json")
+        try:
+            with out_path.open("x", encoding="utf-8") as fd:
+                json.dump(clean, fd, ensure_ascii=False, indent=1)
+            break
+        except FileExistsError:
+            continue
+    else:
+        raise ValueError("请换一个图件名。")
     return {"ok": True, "saved_path": str(out_path.resolve()), "spec_id": f"saved/{out_path.stem}"}
 
 
@@ -2285,6 +2348,15 @@ def export_artifact(spec: dict, fmt: str, spec_id: str | None = None, dpi: int =
             "data": prov,
             "ops": spec.get("ops", []),
             "ops_applied": ops_applied,
+            "powder": spec.get("powder"),
+            "display_transforms": [
+                [
+                    {k: pl[k] for k in ("data", "x", "y", "scale", "offset", "visible") if k in pl}
+                    for pl in panel.get("plots", [])
+                    if "data" in pl
+                ]
+                for panel in spec.get("panels", [])
+            ],
             "exported_at": datetime.now(timezone.utc).isoformat(),
         }
         payload = json.dumps(meta, ensure_ascii=False, indent=1).encode("utf-8")

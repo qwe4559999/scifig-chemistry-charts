@@ -1,0 +1,16 @@
+{
+ "theme": "origin-times-bold",
+ "palette": "publication-pastel",
+ "stack_colors": ["#B00F1A", "#6699BA", "#CCA8E3", "#8CCF8C", "#6657A6", "#4099AB", "#917ABD", "#477DB2", "#7D599C", "#1C9666", "#E0618C", "#7599C2"],
+ "overlay_colors": ["#B00F1A", "#477DB2", "#6657A6", "#1C9666", "#917ABD", "#4099AB"],
+ "x_label": "2-Theta (°)",
+ "y_label": "Intensity (a.u.)",
+ "width_in": 7.0866,
+ "height_in": 4.90,
+ "dpi": 600,
+ "step_fraction": 1.12,
+ "relative_label_y": 0.34,
+ "x_minor": 2.5,
+ "reference": "assets/themes/origin-times-bold.json, assets/palettes/publication-pastel.json",
+ "plot_rule": "Use one display scale across all simulated series, explicit offsets, no per-trace normalization. Experimental overlays are separately labelled, window-normalized shape comparisons."
+}

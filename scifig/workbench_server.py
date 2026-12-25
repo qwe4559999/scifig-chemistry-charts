@@ -14,7 +14,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
-from . import __version__, workbench_bridge as bridge
+from . import __version__, desktop, workbench_bridge as bridge
 
 
 def _resolve_static_dir() -> Path:
@@ -54,7 +54,6 @@ class WorkbenchHandler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(raw)))
         self.send_header("Cache-Control", "no-store")
-        self.send_header("Access-Control-Allow-Origin", "*")
         self.end_headers()
         self.wfile.write(raw)
 
@@ -63,7 +62,6 @@ class WorkbenchHandler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(raw)))
         self.send_header("Cache-Control", "no-store")
-        self.send_header("Access-Control-Allow-Origin", "*")
         if filename:
             safe_fn = filename.encode("ascii", "ignore").decode("ascii") or "export"
             self.send_header("Content-Disposition", f'attachment; filename="{safe_fn}"')
@@ -72,24 +70,42 @@ class WorkbenchHandler(BaseHTTPRequestHandler):
 
     def _read_json_body(self) -> dict:
         clen = int(self.headers.get("Content-Length", "0") or 0)
+        if clen > 16 * 1024 * 1024:
+            raise ValueError("请求超过 16 MB 上限。")
         if clen <= 0:
             return {}
         raw = self.rfile.read(clen)
         return json.loads(raw.decode("utf-8"))
 
+    def _same_origin(self) -> bool:
+        host = self.headers.get("Host", "")
+        origin = self.headers.get("Origin")
+        if (origin and origin != "http://" + host) or (
+            self.server.server_address[0] in ("127.0.0.1", "localhost")
+            and host not in {f"localhost:{self.server.server_port}", f"127.0.0.1:{self.server.server_port}"}
+        ):
+            self.send_error(403)
+            return False
+        return True
+
     def do_OPTIONS(self) -> None:
+        if not self._same_origin():
+            return
         self.send_response(204)
-        self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
         self.send_header("Access-Control-Allow-Headers", "Content-Type")
         self.end_headers()
 
     def do_GET(self) -> None:
+        if not self._same_origin():
+            return
         parsed = urllib.parse.urlparse(self.path)
         path = parsed.path
         qs = urllib.parse.parse_qs(parsed.query)
 
         try:
+            if desktop.route_get(self, path):
+                return
             if path == "/api/health":
                 self._send_json({
                     "ok": True,
@@ -118,7 +134,7 @@ class WorkbenchHandler(BaseHTTPRequestHandler):
             static_root = _resolve_static_dir().resolve()
             rel = path.lstrip("/") or "index.html"
             target = (static_root / rel).resolve()
-            if not str(target).startswith(str(static_root)) or not target.exists() or target.is_dir():
+            if not target.is_relative_to(static_root) or not target.exists() or target.is_dir():
                 index_p = static_root / "index.html"
                 if path in ("/", "") and not index_p.exists():
                     self._send_bytes(
@@ -142,11 +158,15 @@ class WorkbenchHandler(BaseHTTPRequestHandler):
             self._send_json({"ok": False, "error": str(exc), "trace": traceback.format_exc(limit=4)}, status=500)
 
     def do_POST(self) -> None:
+        if not self._same_origin():
+            return
         parsed = urllib.parse.urlparse(self.path)
         path = parsed.path
 
         try:
             body = self._read_json_body()
+            if desktop.route_post(self, path, body):
+                return
 
             if path == "/api/render":
                 spec = body.get("spec")
@@ -289,13 +309,20 @@ def serve(
     open_browser: bool = True,
     verbose: bool = False,
     auto_port: bool = True,
+    start: str = "chart",
 ) -> int:
     chosen_port = _find_available_port(host, port) if auto_port else port
     if chosen_port != port:
         print(f"[Notice] Port {port} is busy; switched automatically to port {chosen_port}.", flush=True)
     srv = create_server(host=host, port=chosen_port, verbose=verbose)
     actual_port = srv.server_address[1]
-    url = f"http://{host}:{actual_port}/"
+    start_routes = {
+        "chart": "/",
+        "structure": "/chem/",
+        "diffax": "/?tool=diffax",
+        "cages": "/cages",
+    }
+    url = f"http://{host}:{actual_port}{start_routes.get(start, '/')}"
     print(f"SciFigStudio Interactive Workbench v{__version__} running at {url}", flush=True)
     print("Press Ctrl+C in this window to stop the workbench server.", flush=True)
     if open_browser:
@@ -318,8 +345,20 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--port", type=int, default=8765, help="Preferred port (auto-increments if busy)")
     ap.add_argument("--no-open", action="store_true", help="Do not auto-open browser")
     ap.add_argument("--verbose", action="store_true", help="Print HTTP access logs")
+    ap.add_argument(
+        "--start",
+        choices=("chart", "structure", "diffax", "cages"),
+        default="chart",
+        help="Initial view/addon route to open in browser (default: chart)",
+    )
     args = ap.parse_args(argv)
-    return serve(host=args.host, port=args.port, open_browser=not args.no_open, verbose=args.verbose)
+    return serve(
+        host=args.host,
+        port=args.port,
+        open_browser=not args.no_open,
+        verbose=args.verbose,
+        start=args.start,
+    )
 
 
 if __name__ == "__main__":

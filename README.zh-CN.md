@@ -22,11 +22,16 @@
 
 ## 快速安装与启动（3 种方式）
 
-### 方式 A — 零安装桌面版 GUI（GitHub Release，推荐）
+### 方式 A — 零安装桌面版 GUI / 课题组一键启动器（推荐）
 
-1. 前往 [**GitHub Releases**](https://github.com/qwe4559999/scifig-chemistry-charts/releases) 下载 **`SciFigStudio-Workbench-v2.1.0-win64.zip`**（macOS / Linux 下载 `SciFigStudio-Workbench-v2.1.0-<macos|linux>-portable.tar.gz`）。
-2. 解压后双击 **`SciFigStudio-Workbench.exe`**（macOS / Linux 运行 `./launch_workbench.sh`）。
+1. **GitHub Release 便携版**：前往 [**GitHub Releases**](https://github.com/qwe4559999/scifig-chemistry-charts/releases) 下载 **`SciFigStudio-Workbench-v2.2.0-win64.zip`**（macOS / Linux 下载 `SciFigStudio-Workbench-v2.2.0-<macos|linux>-portable.tar.gz`），解压后双击 **`SciFigStudio-Workbench.exe`**（或运行 `./launch_workbench.sh`）。
+2. **一键自动装配启动器**：Windows 双击 **`启动组内科研工作台.cmd`**，或运行 `python scripts/lab_launcher.py`（支持 `--check` 环境诊断、`--update` 自动更新、`--data-dir <目录>` 安全挂载本地私有数据目录、`--start {chart,structure,diffax,cages}` 直达对应模块）。
 3. 浏览器自动打开 `http://127.0.0.1:8765/`（若端口被占用则自动顺延），内置 3 套合成化学示例可直接体验。
+
+> **`v2.2.0` 核心升级**：
+> - **全新白底出版画布与模块化前端**（`studio.js` / `properties.js` / `pick.js` / `tools.js` / `calc.js`）：由 `scifig/editing.py` 提供曲线、坐标轴、刻度、箭头、填充、子面板、插图与拼图瓦片的直接命中拾取；60 步撤销重做、可折叠侧栏、严格 `strict_pass` 质检（含图例-数据遮挡检测），以及在 `.provenance.json` 中记录 `display_transforms` 与 `powder` 元数据。
+> - **统一粉末 XRD 绘图规范（`scifig/powder.py`）**：多条堆叠谱采用**统一公共纵向倍率**（`common_scale`）+ 等距偏移（不做单条自归一化，忠实保留相对峰强），并提供显式局部窗口谱形对照模式。
+> - **可选插件路由（`scifig/desktop.py`）与本地安全加固**：新增同源校验、16 MB POST 上限与 `is_relative_to()` 静态文件防穿越；支持自动发现 `addons/` 下的可选扩展（`chem-editor`、`zeolite-cages`、`diffax-runner`）或通过 `SCIFIG_CHEM_DIST` / `SCIFIG_CAGES_HTML` / `SCIFIG_DIFFAX_DIR` / `SCIFIG_DATA_DIR` 挂载，无插件时核心制图零依赖独立启动。
 
 ---
 

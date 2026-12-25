@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "scifig-chemistry-charts"
-version = "2.1.0"
+version = "2.2.0"
 description = "Origin-free declarative scientific figure engine, 9-type chemistry chart asset library, AI agent skill, and Interactive Human-AI GUI Workbench."
 readme = "README.md"
 license = {text = "MIT"}

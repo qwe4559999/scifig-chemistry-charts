@@ -85,18 +85,19 @@ Use after Mode 1 or Mode 2 (or standalone with built-in synthetic demos) when th
 **Launch commands:**
 ```bash
 python scripts/run_scifig.py workbench --port 8765
-# Or directly when installed via pip:
+# Or directly when installed via pip (supports --start {chart,structure,diffax,cages}):
 scifig-workbench --port 8765
-# Windows / macOS / Linux one-click launchers:
-launch_workbench.bat   # or ./launch_workbench.sh
+# One-click group launcher (auto-venv, addon discovery, --data-dir external mounting):
+python scripts/lab_launcher.py   # or double-click 启动组内科研工作台.cmd
 ```
 
-**Core workbench capabilities:**
-- **Direct Manipulation & Snap Guides**: Drag peak text labels, vertical dashed peak lines (`vline`), legends, sample labels, and panel letters directly on the canvas; coordinates write back to `spec.json` with Undo/Redo.
+**Core workbench capabilities (`v2.2.0`):**
+- **Modular White-Canvas Direct Editing (`scifig/editing.py`)**: Click and edit curves, axes, ticks, peak labels, `vline`/`hline`, arrows, fills, subpanels, insets, and montage tiles directly on canvas; drag-linked curve/label repositioning; 60-step Undo/Redo; collapsible sidebars; coordinates write back to `spec.json`.
+- **Unified Powder XRD Recipe (`scifig/powder.py`)**: Stacked powder spectra use **one common display scale** (`common_scale = 1 / max(all)`) + equal vertical offsets (preserving relative intensities—no per-trace self-normalization), while experimental overlays are explicitly window-normalized shape comparisons.
+- **Optional Addon Router (`scifig/desktop.py`) & Security Hardening**: Same-origin checks, 16 MB POST limit, `is_relative_to()` static path guard, and graceful discovery of optional `addons/` (`chem-editor`, `zeolite-cages`, `diffax-runner`) or `SCIFIG_CHEM_DIST` / `SCIFIG_CAGES_HTML` / `SCIFIG_DIFFAX_DIR` / `SCIFIG_DATA_DIR` env vars.
 - **Local AI Micro-Editing Bar**: Execute bilingual offline NLU commands (e.g., `"补充 724 nm 峰标"`, `"上移顶层曲线 0.04"`, `"图例移至左上角"`, `"切换 Nature Arial 主题"`, `"自动修复 QA 碰撞"`) or optional OpenAI-compatible LLM (`SCIFIG_LLM_API_KEY`, `SCIFIG_LLM_BASE_URL=https://api.deepseek.com/v1`, `SCIFIG_LLM_MODEL=deepseek-chat`; runs 100% offline deterministic NLU when unset).
-- **Real-Time QA Guardrail & Journal Preflight**: Highlights text overlaps, clipping, or legend occlusions in red with one-click Auto-Fix, checks column width / 600 DPI / min font `>= 6.0 pt`, and verifies raw data SHA-256 read-only provenance.
-- **Publication Export**: One-click export of editable `SVG`, vector `PDF`, `600 DPI PNG`, and saved `spec.json`.
-- **Headless HTTP API for External Agent Harnesses**: Pass `--no-open --port 8765` (`scifig-workbench --no-open --port 8765` or `python scripts/run_scifig.py workbench --no-open --port 8765`) to run as a local microservice exposing `POST /api/blind`, `POST /api/render`, `POST /api/ai-command`, `POST /api/auto-fix`, and `POST /api/export` for `DeepSeek`, `LangGraph`, `OpenAI Agents`, or custom harnesses.
+- **Strict QA Guardrail & Journal Preflight**: Enforces `strict_pass` (0 text overlaps, 0 out-of-bounds, 0 legend-data occlusions) with one-click Auto-Fix, checks column width / 600 DPI / min font `>= 6.0 pt`, and exports `SVG`, `PDF`, `600 DPI PNG`, `spec.json`, and SHA-256 `provenance` (including `display_transforms` and `powder` metadata).
+- **Headless HTTP API for External Agent Harnesses**: Pass `--no-open --port 8765` (`scifig-workbench --no-open --port 8765`) to run as a local microservice exposing `POST /api/blind`, `POST /api/render`, `POST /api/ai-command`, `POST /api/auto-fix`, and `POST /api/export`.
 
 ---
 
