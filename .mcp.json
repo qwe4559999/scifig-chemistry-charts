@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "scifig": {
+      "command": "scifig-mcp",
+      "args": []
+    }
+  }
+}

@@ -1,4 +1,4 @@
-"""SciFigStudio CLI: doctor, render-refs, extract-blueprints, render, validate, qa, compare, templates, new, read, probe."""
+"""SciFigStudio CLI: doctor, render-refs, extract-blueprints, render, validate, qa, compare, templates, new, read, probe, blind, workbench, mcp, agent-setup."""
 from __future__ import annotations
 
 import argparse
@@ -237,6 +237,14 @@ def cmd_doctor(a):
 
 
 def main(argv=None):
+    raw_argv = list(sys.argv[1:] if argv is None else argv)
+    if raw_argv and raw_argv[0] == "blind":
+        from . import blind_planner
+        return blind_planner.main(raw_argv[1:])
+    if raw_argv and raw_argv[0] == "mcp":
+        from . import mcp_server
+        return mcp_server.main(raw_argv[1:])
+
     ap = argparse.ArgumentParser(prog="scifig", description="SciFigStudio: Origin-free scientific figure engine")
     ap.add_argument("--version", action="version", version=__version__)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -302,17 +310,106 @@ def main(argv=None):
     pr.add_argument("--out", default=None)
     pr.set_defaults(func=cmd_probe)
 
+    bl = sub.add_parser("blind", add_help=False, help="Blind / no-reference figure generation from raw data")
+    bl.add_argument("args", nargs=argparse.REMAINDER)
+    bl.set_defaults(func=cmd_blind)
+
     wb = sub.add_parser("workbench", help="Launch Interactive Human-AI Visual Editing GUI Workbench")
     wb.add_argument("--host", default="127.0.0.1")
     wb.add_argument("--port", type=int, default=8765)
     wb.add_argument("--no-open", action="store_true", help="Do not auto-open browser")
     wb.add_argument("--verbose", action="store_true", help="Print HTTP access logs")
+    wb.add_argument(
+        "--start",
+        choices=("chart", "structure", "diffax", "cages"),
+        default="chart",
+        help="Initial view/addon route to open in browser (default: chart)",
+    )
     wb.set_defaults(func=cmd_workbench)
+
+    mp = sub.add_parser("mcp", help="Run zero-dependency stdio MCP server for AI agents")
+    mp.add_argument("args", nargs=argparse.REMAINDER)
+    mp.set_defaults(func=cmd_mcp)
+
+    ag = sub.add_parser("agent-setup", help="Print or write one-line MCP & Skill setup for AI agent frameworks")
+    ag.add_argument(
+        "--target",
+        choices=("print", "claude", "codex", "cursor", "antigravity"),
+        default="print",
+        help="Target agent framework (default: print all snippets)",
+    )
+    ag.add_argument("--write", action="store_true", help="Write/merge scifig MCP entry into target config JSON")
+    ag.add_argument("--repo-dir", default=None, help="Optional repository path for Skill/command reference")
+    ag.add_argument("--out", default=None, help="Optional explicit config JSON path when using --write")
+    ag.set_defaults(func=cmd_agent_setup)
 
     a = ap.parse_args(argv)
     return a.func(a)
 
 
+def cmd_blind(a):
+    from . import blind_planner
+    return blind_planner.main(a.args)
+
+
 def cmd_workbench(a):
     from .workbench_server import serve
-    return serve(host=a.host, port=a.port, open_browser=not a.no_open, verbose=a.verbose)
+    return serve(host=a.host, port=a.port, open_browser=not a.no_open, verbose=a.verbose, start=a.start)
+
+
+def cmd_mcp(a):
+    from . import mcp_server
+    return mcp_server.main(a.args)
+
+
+def cmd_agent_setup(a):
+    repo = str(Path(a.repo_dir).expanduser().resolve()) if a.repo_dir else str(Path(__file__).resolve().parents[1])
+    mcp_entry = {"command": "scifig-mcp", "args": []}
+    mcp_snippet = json.dumps({"mcpServers": {"scifig": mcp_entry}}, ensure_ascii=False, indent=2)
+
+    if a.write:
+        if a.target == "print":
+            _p("Please specify --target claude|codex|cursor|antigravity when using --write.")
+            return 2
+        if a.out:
+            cfg_path = Path(a.out).expanduser().resolve()
+        elif a.target == "cursor":
+            cfg_path = (Path.home() / ".cursor" / "mcp.json").resolve()
+        else:
+            cfg_path = (Path.cwd() / ".mcp.json").resolve()
+        existing = {}
+        if cfg_path.is_file():
+            try:
+                existing = json.loads(cfg_path.read_text(encoding="utf-8"))
+                if not isinstance(existing, dict):
+                    existing = {}
+            except Exception:
+                existing = {}
+        servers = existing.get("mcpServers")
+        if not isinstance(servers, dict):
+            servers = {}
+        servers["scifig"] = mcp_entry
+        existing["mcpServers"] = servers
+        cfg_path.parent.mkdir(parents=True, exist_ok=True)
+        cfg_path.write_text(json.dumps(existing, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        _p(json.dumps({"ok": True, "target": a.target, "config_path": str(cfg_path), "entry": mcp_entry}, ensure_ascii=False, indent=2))
+        return 0
+
+    lines = [
+        f"=== SciFigStudio v{__version__} · Agent Integration Quick Setup ===",
+        "",
+        "1) One-Line Agent Prompt (Antigravity / Claude Code / Codex / Cursor / Gemini CLI):",
+        "   请安装 https://github.com/qwe4559999/scifig-chemistry-charts（pip install -e .），注册零依赖 MCP 服务 scifig-mcp 并加载 SKILL.md，完成后运行 scifig doctor 验证。",
+        "",
+        "2) Claude Code (one-line MCP registration):",
+        "   claude mcp add scifig -- scifig-mcp",
+        "",
+        "3) Codex / Antigravity / Cursor (.mcp.json — already bundled in repo root):",
+        mcp_snippet,
+        "",
+        f"4) Write/merge into local config automatically:",
+        f"   scifig agent-setup --target {a.target if a.target != 'print' else 'claude'} --write",
+        f"   # Skill path: {repo}",
+    ]
+    _p("\n".join(lines))
+    return 0

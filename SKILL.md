@@ -7,7 +7,17 @@ description: End-to-end declarative scientific figure generation, paper reproduc
 
 Declarative scientific figure skill powered by `.` (`scifig`). Natively compatible with **Antigravity, DeepSeek Harness, Claude Code, Codex, and Cursor** (`SKILL.md` discovery), and bundles the complete `scifig` Python engine, 9 canonical chemistry chart workflows (`01_line-marker-eval` through `09_microscopy-montage`), vector-PDF-measured themes/palettes, raw instrument readers, automated visual/numerical QA gates, reference-free blind plotting, and the **Interactive Human-AI GUI Workbench** (`scifig-workbench`).
 
-## 0. Environment & Health Check
+## 0. Quick Connect (3 Ways, `v2.3.0`) & Health Check
+
+1. **One-Sentence Agent Prompt**:
+   > `请安装 https://github.com/qwe4559999/scifig-chemistry-charts（pip install -e .），注册零依赖 MCP 服务 scifig-mcp 并加载 SKILL.md，完成后运行 scifig doctor 验证。`
+2. **One-Command Zero-Dependency MCP (`scifig-mcp`, pure stdlib stdio JSON-RPC 2.0)**:
+   ```bash
+   pip install git+https://github.com/qwe4559999/scifig-chemistry-charts.git && scifig agent-setup
+   claude mcp add scifig -- scifig-mcp     # Claude Code one-liner
+   ```
+   Repo-root `.mcp.json`: `{"mcpServers": {"scifig": {"command": "scifig-mcp", "args": []}}}`. Exposes **9 lean tools** (paths + QA JSON, no base64 bloat): `scifig_doctor`, `scifig_list_templates`, `scifig_probe_data`, `scifig_blind_plot`, `scifig_render_spec`, `scifig_qa_check`, `scifig_micro_edit`, `scifig_analyze_cages`, `scifig_diffax_status`.
+3. **Standalone (No Agent Needed)**: Run `python scripts/lab_launcher.py` (or double-click `启动组内科研工作台.cmd`), `scifig workbench --start {chart,structure,diffax,cages}`, or `scifig blind`.
 
 Always run Python with `-X utf8` from `.` (or via `scripts/run_scifig.py`):
 
@@ -17,6 +27,8 @@ python scripts/run_scifig.py templates
 ```
 
 Confirm `assets_ok: true`, `font_times_found: true`, and all 9 chart templates (`01_`–`09_`) are listed. Set `SCIFIG_ASSETS` only if overriding `./assets`.
+
+Headless addon JSON CLIs (zero npm deps): `node addons/zeolite-cages/analyze.cjs <cif/vasp> --period abc --json` and `node addons/chem-editor/cdxml-audit.mjs <file.cdxml> --json`.
 
 ---
 
@@ -91,13 +103,13 @@ scifig-workbench --port 8765
 python scripts/lab_launcher.py   # or double-click 启动组内科研工作台.cmd
 ```
 
-**Core workbench capabilities (`v2.2.0`):**
+**Core workbench capabilities (`v2.3.0`):**
 - **Modular White-Canvas Direct Editing (`scifig/editing.py`)**: Click and edit curves, axes, ticks, peak labels, `vline`/`hline`, arrows, fills, subpanels, insets, and montage tiles directly on canvas; drag-linked curve/label repositioning; 60-step Undo/Redo; collapsible sidebars; coordinates write back to `spec.json`.
 - **Unified Powder XRD Recipe (`scifig/powder.py`)**: Stacked powder spectra use **one common display scale** (`common_scale = 1 / max(all)`) + equal vertical offsets (preserving relative intensities—no per-trace self-normalization), while experimental overlays are explicitly window-normalized shape comparisons.
 - **Optional Addon Router (`scifig/desktop.py`) & Security Hardening**: Same-origin checks, 16 MB POST limit, `is_relative_to()` static path guard, and graceful discovery of optional `addons/` (`chem-editor`, `zeolite-cages`, `diffax-runner`) or `SCIFIG_CHEM_DIST` / `SCIFIG_CAGES_HTML` / `SCIFIG_DIFFAX_DIR` / `SCIFIG_DATA_DIR` env vars.
 - **Local AI Micro-Editing Bar**: Execute bilingual offline NLU commands (e.g., `"补充 724 nm 峰标"`, `"上移顶层曲线 0.04"`, `"图例移至左上角"`, `"切换 Nature Arial 主题"`, `"自动修复 QA 碰撞"`) or optional OpenAI-compatible LLM (`SCIFIG_LLM_API_KEY`, `SCIFIG_LLM_BASE_URL=https://api.deepseek.com/v1`, `SCIFIG_LLM_MODEL=deepseek-chat`; runs 100% offline deterministic NLU when unset).
 - **Strict QA Guardrail & Journal Preflight**: Enforces `strict_pass` (0 text overlaps, 0 out-of-bounds, 0 legend-data occlusions) with one-click Auto-Fix, checks column width / 600 DPI / min font `>= 6.0 pt`, and exports `SVG`, `PDF`, `600 DPI PNG`, `spec.json`, and SHA-256 `provenance` (including `display_transforms` and `powder` metadata).
-- **Headless HTTP API for External Agent Harnesses**: Pass `--no-open --port 8765` (`scifig-workbench --no-open --port 8765`) to run as a local microservice exposing `POST /api/blind`, `POST /api/render`, `POST /api/ai-command`, `POST /api/auto-fix`, and `POST /api/export`.
+- **Headless HTTP API for External Agent Harnesses**: Pass `--no-open --port 8765` (`scifig-workbench --no-open --port 8765`) to run as a local microservice exposing `GET /openapi.json`, `GET /api/diffax/jobs`, `POST /api/blind`, `POST /api/render` (supports `include_image: false`), `POST /api/ai-command`, `POST /api/auto-fix`, and `POST /api/export`. Use `SCIFIG_TRUSTED_HOSTS` when calling from Docker or IPv6 agents.
 
 ---
 

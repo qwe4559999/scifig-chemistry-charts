@@ -20,6 +20,12 @@ node addons/zeolite-cages/build.cjs --input path/to/model.cif --period ab --expo
 python addons/zeolite-cages/ring_check.py --input path/to/model.cif --spans-csv ./out/model-环口量距.csv
 ```
 
+## Headless CLI / Agent Usage
+
+```bash
+node addons/zeolite-cages/analyze.cjs addons/zeolite-cages/test-sod.vasp --period abc --json
+```
+
 ## Notes
 - Only explicit orthogonal `P 1` frameworks (pure-silica `Si`/`O` plus optional `Pt`, `C`, `H`, `N`, `Cl`) are accepted; unexpanded space groups, non-orthogonal cells, and partial occupancies are rejected.
 - `dist/sod-viewer.html` is excluded from git via `.gitignore` and generated locally on demand.

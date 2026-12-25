@@ -20,18 +20,44 @@ An Origin-free, declarative scientific figure engine (`scifig`), 9-type chemistr
 
 ---
 
-## Quick Install & Launch (3 Paths)
+## Quick Start — 3 Ultra-Lightweight Ways (`v2.3.0`)
 
-### Path A — Zero-Install Desktop GUI / One-Click Group Launcher
+### 1. One-Sentence Prompt (Any AI Agent: Antigravity / Claude Code / Codex / Cursor / Gemini CLI)
 
-1. **GitHub Release (Zero-Install)**: Download **`SciFigStudio-Workbench-v2.2.0-win64.zip`** from [**GitHub Releases**](https://github.com/qwe4559999/scifig-chemistry-charts/releases) (macOS / Linux: download `SciFigStudio-Workbench-v2.2.0-<macos|linux>-portable.tar.gz`), extract, and double-click **`SciFigStudio-Workbench.exe`** (or `./launch_workbench.sh`).
-2. **One-Click Group Launcher (Auto-Venv & Addon Discovery)**: Run **`启动组内科研工作台.cmd`** on Windows or `python scripts/lab_launcher.py` (supports `--check`, `--update`, `--data-dir <path>`, and `--start {chart,structure,diffax,cages}`).
-3. Your browser opens automatically at `http://127.0.0.1:8765/` (auto-picks a free port if `8765` is busy) with 3 synthetic demos ready to try.
+Copy and paste directly to your Agent:
 
-> **What's New in `v2.2.0`**:
-> - **Redesigned Modular White-Canvas UI** (`studio.js`, `fields.js`, `properties.js`, `pick.js`, `tools.js`, `calc.js`): Direct artist hit-testing (`scifig/editing.py`) across curves, axes, ticks, arrows, fills, subpanels, insets & montage tiles; 60-step Undo/Redo; collapsible sidebars; `strict_pass` QA (including legend-data overlap check); and `display_transforms` recorded in `.provenance.json`.
-> - **Unified Powder XRD Plotting (`scifig/powder.py`)**: Stacked spectra share **one common display scale** (`common_scale = 1 / max(all)`) + additive vertical offsets (no per-trace normalization distorting relative intensities), plus explicit window-normalized shape overlays.
-> - **Optional Plugin Architecture (`scifig/desktop.py`) & Security Hardening**: Same-origin verification, 16 MB POST cap, `is_relative_to()` static path guard, and graceful discovery of optional addons under `addons/` (`chem-editor`, `zeolite-cages`, `diffax-runner`) or via `SCIFIG_CHEM_DIST`, `SCIFIG_CAGES_HTML`, `SCIFIG_DIFFAX_DIR`, and `SCIFIG_DATA_DIR`. Core SciFigStudio boots cleanly with zero addons installed.
+```text
+请安装 https://github.com/qwe4559999/scifig-chemistry-charts（pip install -e .），注册零依赖 MCP 服务 scifig-mcp 并加载 SKILL.md，完成后运行 scifig doctor 验证。
+```
+
+### 2. One-Command Zero-Dependency MCP Setup
+
+No `fastmcp` / `mcp` / `pydantic` / `starlette` required — `scifig-mcp` is pure Python stdlib JSON-RPC 2.0 over stdio:
+
+```bash
+pip install git+https://github.com/qwe4559999/scifig-chemistry-charts.git && scifig agent-setup
+
+# Claude Code one-liner:
+claude mcp add scifig -- scifig-mcp
+
+# Universal .mcp.json (already included at repo root):
+# {"mcpServers": {"scifig": {"command": "scifig-mcp", "args": []}}}
+```
+
+- **9 lightweight MCP tools** (returns file paths & structured QA JSON — never dumps huge base64 PNGs into context): `scifig_doctor`, `scifig_list_templates`, `scifig_probe_data`, `scifig_blind_plot`, `scifig_render_spec`, `scifig_qa_check`, `scifig_micro_edit`, `scifig_analyze_cages`, `scifig_diffax_status`.
+- **Headless CLI parity (`v2.3.0`)**: `scifig blind`, `scifig workbench --start {chart,structure,diffax,cages}`, `scifig mcp`, `scifig agent-setup`, `python -m scifig.powder --json`, `node addons/zeolite-cages/analyze.cjs <cif/vasp> --json`, and `node addons/chem-editor/cdxml-audit.mjs <file.cdxml> --json`.
+- **Agent-friendly HTTP additions**: `POST /api/render` supports `include_image: false`; new `GET /openapi.json` & `GET /api/diffax/jobs`; optional `SCIFIG_TRUSTED_HOSTS` for Docker/IPv6 agents.
+
+### 3. Standalone (Zero Agent Required)
+
+1. **One-Click Group Launcher (Auto-Venv & Addon Discovery)**: Double-click **`启动组内科研工作台.cmd`** (Windows) or run `python scripts/lab_launcher.py` (supports `--check`, `--update`, `--data-dir <path>`, and `--start {chart,structure,diffax,cages}`).
+2. **Direct CLI / Desktop Release**: Run `scifig workbench` / `scifig blind`, or download **`SciFigStudio-Workbench-v2.3.0-win64.zip`** (`macos`/`linux` `.tar.gz`) from [**GitHub Releases**](https://github.com/qwe4559999/scifig-chemistry-charts/releases).
+3. Your browser opens automatically at `http://127.0.0.1:8765/` (auto-picks a free port if busy) with 3 synthetic demos ready to try.
+
+> **What's New in `v2.2.0` → `v2.3.0`**:
+> - **Agent-Native MCP & CLI (`v2.3.0`)**: Zero-dependency stdio MCP server (`scifig-mcp` / `scifig mcp`, 9 tools), repo-root `.mcp.json`, `scifig agent-setup`, fixed `scifig blind` & `scifig workbench --start`, headless JSON CLIs (`powder.py`, `analyze.cjs`, `cdxml-audit.mjs`), plus `include_image: false` & `GET /openapi.json`.
+> - **Modular White-Canvas UI & `scifig/editing.py` (`v2.2.0`)**: Direct artist hit-testing across curves, axes, ticks, arrows, fills, subpanels, insets & montage tiles; 60-step Undo/Redo; collapsible sidebars; `strict_pass` QA (including legend-data overlap check); and `display_transforms` recorded in `.provenance.json`.
+> - **Unified Powder XRD (`scifig/powder.py`) & Plugin Router (`scifig/desktop.py`)**: Stacked spectra share **one common display scale** (`common_scale = 1 / max(all)`) + vertical offsets; same-origin/16 MB POST/`is_relative_to()` security hardening; graceful discovery of optional `addons/` (`chem-editor`, `zeolite-cages`, `diffax-runner`) or `SCIFIG_*` env vars. Core boots cleanly with zero addons installed.
 
 ---
 

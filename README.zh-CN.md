@@ -20,18 +20,44 @@
 
 ---
 
-## 快速安装与启动（3 种方式）
+## 快速开始 — 3 种超轻量用法（`v2.3.0`）
 
-### 方式 A — 零安装桌面版 GUI / 课题组一键启动器（推荐）
+### 方式一：一句话 Prompt 接入任意 Agent（Antigravity / Claude Code / Codex / Cursor / Gemini CLI）
 
-1. **GitHub Release 便携版**：前往 [**GitHub Releases**](https://github.com/qwe4559999/scifig-chemistry-charts/releases) 下载 **`SciFigStudio-Workbench-v2.2.0-win64.zip`**（macOS / Linux 下载 `SciFigStudio-Workbench-v2.2.0-<macos|linux>-portable.tar.gz`），解压后双击 **`SciFigStudio-Workbench.exe`**（或运行 `./launch_workbench.sh`）。
-2. **一键自动装配启动器**：Windows 双击 **`启动组内科研工作台.cmd`**，或运行 `python scripts/lab_launcher.py`（支持 `--check` 环境诊断、`--update` 自动更新、`--data-dir <目录>` 安全挂载本地私有数据目录、`--start {chart,structure,diffax,cages}` 直达对应模块）。
+直接复制发送给你的 AI Agent：
+
+```text
+请安装 https://github.com/qwe4559999/scifig-chemistry-charts（pip install -e .），注册零依赖 MCP 服务 scifig-mcp 并加载 SKILL.md，完成后运行 scifig doctor 验证。
+```
+
+### 方式二：一行命令接入零依赖 MCP
+
+无需安装 `fastmcp` / `mcp` / `pydantic` / `starlette`——`scifig-mcp` 基于纯 Python 标准库 stdio JSON-RPC 2.0 实现：
+
+```bash
+pip install git+https://github.com/qwe4559999/scifig-chemistry-charts.git && scifig agent-setup
+
+# Claude Code 一行注册：
+claude mcp add scifig -- scifig-mcp
+
+# 通用 .mcp.json（已内置于仓库根目录）：
+# {"mcpServers": {"scifig": {"command": "scifig-mcp", "args": []}}}
+```
+
+- **9 个轻量 MCP 工具**（仅返回文件路径与结构化 QA JSON，不向 LLM 上下文倾倒 base64 大图）：`scifig_doctor`、`scifig_list_templates`、`scifig_probe_data`、`scifig_blind_plot`、`scifig_render_spec`、`scifig_qa_check`、`scifig_micro_edit`、`scifig_analyze_cages`、`scifig_diffax_status`。
+- **补齐无头 CLI（`v2.3.0`）**：`scifig blind`、`scifig workbench --start {chart,structure,diffax,cages}`、`scifig mcp`、`scifig agent-setup`、`python -m scifig.powder --json`、`node addons/zeolite-cages/analyze.cjs <cif/vasp> --json` 与 `node addons/chem-editor/cdxml-audit.mjs <file.cdxml> --json`。
+- **Agent 友好 HTTP 增强**：`POST /api/render` 支持 `include_image: false`；新增 `GET /openapi.json` 与 `GET /api/diffax/jobs`；支持 `SCIFIG_TRUSTED_HOSTS` 适配 Docker / IPv6。
+
+### 方式三：完全独立使用（不依赖任何 Agent）
+
+1. **一键自动装配启动器**：Windows 双击 **`启动组内科研工作台.cmd`**，或运行 `python scripts/lab_launcher.py`（支持 `--check` 环境诊断、`--update` 自动更新、`--data-dir <目录>` 安全挂载本地私有数据、`--start {chart,structure,diffax,cages}` 直达对应模块）。
+2. **直接命令行 / 便携桌面版**：运行 `scifig workbench` / `scifig blind`，或前往 [**GitHub Releases**](https://github.com/qwe4559999/scifig-chemistry-charts/releases) 下载 **`SciFigStudio-Workbench-v2.3.0-win64.zip`**（macOS / Linux 下载对应 `.tar.gz`）。
 3. 浏览器自动打开 `http://127.0.0.1:8765/`（若端口被占用则自动顺延），内置 3 套合成化学示例可直接体验。
 
-> **`v2.2.0` 核心升级**：
-> - **全新白底出版画布与模块化前端**（`studio.js` / `properties.js` / `pick.js` / `tools.js` / `calc.js`）：由 `scifig/editing.py` 提供曲线、坐标轴、刻度、箭头、填充、子面板、插图与拼图瓦片的直接命中拾取；60 步撤销重做、可折叠侧栏、严格 `strict_pass` 质检（含图例-数据遮挡检测），以及在 `.provenance.json` 中记录 `display_transforms` 与 `powder` 元数据。
-> - **统一粉末 XRD 绘图规范（`scifig/powder.py`）**：多条堆叠谱采用**统一公共纵向倍率**（`common_scale`）+ 等距偏移（不做单条自归一化，忠实保留相对峰强），并提供显式局部窗口谱形对照模式。
-> - **可选插件路由（`scifig/desktop.py`）与本地安全加固**：新增同源校验、16 MB POST 上限与 `is_relative_to()` 静态文件防穿越；支持自动发现 `addons/` 下的可选扩展（`chem-editor`、`zeolite-cages`、`diffax-runner`）或通过 `SCIFIG_CHEM_DIST` / `SCIFIG_CAGES_HTML` / `SCIFIG_DIFFAX_DIR` / `SCIFIG_DATA_DIR` 挂载，无插件时核心制图零依赖独立启动。
+> **`v2.2.0` → `v2.3.0` 核心升级**：
+> - **Agent 原生 MCP 与 CLI 统一（`v2.3.0`）**：零依赖 stdio MCP 服务（`scifig-mcp` / `scifig mcp`，9 工具）、仓库根目录 `.mcp.json`、`scifig agent-setup`、补齐 `scifig blind` 与 `scifig workbench --start`、无头 JSON CLI（`powder.py`、`analyze.cjs`、`cdxml-audit.mjs`）以及 `include_image: false` 与 `GET /openapi.json`。
+> - **白底出版画布与 `scifig/editing.py`（`v2.2.0`）**：支持曲线、坐标轴、刻度、箭头、填充、子面板、插图与拼图瓦片的直接命中拾取；60 步撤销重做、可折叠侧栏、严格 `strict_pass` 质检（含图例遮挡检测），并在 `.provenance.json` 中记录 `display_transforms` 与 `powder` 元数据。
+> - **统一粉末 XRD（`scifig/powder.py`）与插件路由（`scifig/desktop.py`）**：堆叠谱共用统一纵向倍率（`common_scale`）+ 等距偏移；新增同源校验、16 MB POST 上限与 `is_relative_to()` 防穿越；优雅发现可选 `addons/`（`chem-editor`、`zeolite-cages`、`diffax-runner`）或 `SCIFIG_*` 环境变量，零插件亦可独立启动。
 
 ---
 

@@ -68,3 +68,78 @@ def overlay(sim, exp, sample, key, sim_xy, exp_xy, bounds, metadata=None):
                y=dict(label='Normalized intensity (%)',lim=[-3,120],ticks=[0,20,40,60,80,100],labelpad=5),
                plots=plots,legend=dict(loc='upper center',ncol=2,handlelength=2.1,borderaxespad=.42))])
 
+
+def main(argv: list[str] | None = None) -> int:
+    import argparse
+    import csv
+
+    ap = argparse.ArgumentParser(
+        prog="python -m scifig.powder",
+        description="Generate common-scale stacked XRD or window-normalized overlay SciFigStudio specs from CSV.",
+    )
+    sub = ap.add_subparsers(dest="cmd", required=True)
+
+    st = sub.add_parser("stack", help="Build a common-scale stacked spectrum spec from a CSV")
+    st.add_argument("csv", help="Input CSV with Angle (or first) column and intensity columns")
+    st.add_argument("-o", "--out", required=True, help="Output spec JSON path")
+    st.add_argument("--x-col", default="Angle", help="Angle column name (default: Angle)")
+    st.add_argument("--cols", default=None, help="Comma-separated y columns (default: all non-x columns, max 12)")
+    st.add_argument("--xmin", type=float, default=None)
+    st.add_argument("--xmax", type=float, default=None)
+    st.add_argument("--json", action="store_true", help="Print JSON summary")
+
+    ov = sub.add_parser("overlay", help="Build a window-normalized experiment vs simulation overlay spec")
+    ov.add_argument("sim_csv", help="Simulation CSV path")
+    ov.add_argument("exp_csv", help="Experiment CSV path (columns: Angle, counts)")
+    ov.add_argument("--sim-col", required=True, help="Simulation intensity column (e.g. p0.35)")
+    ov.add_argument("--sample", default="sample", help="Experiment sample label")
+    ov.add_argument("-o", "--out", required=True, help="Output spec JSON path")
+    ov.add_argument("--xmin", type=float, default=6.0)
+    ov.add_argument("--xmax", type=float, default=10.5)
+    ov.add_argument("--json", action="store_true", help="Print JSON summary")
+
+    args = ap.parse_args(argv)
+    out_path = Path(args.out).expanduser().resolve()
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+
+    if args.cmd == "stack":
+        src = Path(args.csv).expanduser().resolve()
+        with src.open("r", encoding="utf-8-sig", newline="") as f:
+            rows = list(csv.DictReader(f))
+        if not rows:
+            raise ValueError(f"Empty CSV: {src}")
+        fieldnames = list(rows[0].keys())
+        xcol = args.x_col if args.x_col in fieldnames else fieldnames[0]
+        ycols = [c.strip() for c in args.cols.split(",") if c.strip()] if args.cols else [c for c in fieldnames if c != xcol][:12]
+        xs = [float(r[xcol]) for r in rows]
+        series = {c: [float(r[c]) for r in rows] for c in ycols}
+        bounds = (args.xmin if args.xmin is not None else min(xs), args.xmax if args.xmax is not None else max(xs))
+        spec = stack(str(src), series, bounds)
+        out_path.write_text(json.dumps(spec, ensure_ascii=False, indent=1), encoding="utf-8")
+        summary = {"ok": True, "cmd": "stack", "out": str(out_path), "series": ycols, "common_scale": spec["powder"]["common_scale"]}
+    else:
+        sim_p = Path(args.sim_csv).expanduser().resolve()
+        exp_p = Path(args.exp_csv).expanduser().resolve()
+        with sim_p.open("r", encoding="utf-8-sig", newline="") as f:
+            srows = list(csv.DictReader(f))
+        with exp_p.open("r", encoding="utf-8-sig", newline="") as f:
+            erows = list(csv.DictReader(f))
+        sx = "Angle" if srows and "Angle" in srows[0] else list(srows[0].keys())[0]
+        ex = "Angle" if erows and "Angle" in erows[0] else list(erows[0].keys())[0]
+        ey = "counts" if erows and "counts" in erows[0] else list(erows[0].keys())[1]
+        sim_xy = [(float(r[sx]), float(r[args.sim_col])) for r in srows]
+        exp_xy = [(float(r[ex]), float(r[ey])) for r in erows]
+        spec = overlay(str(sim_p), str(exp_p), args.sample, args.sim_col, sim_xy, exp_xy, (args.xmin, args.xmax))
+        out_path.write_text(json.dumps(spec, ensure_ascii=False, indent=1), encoding="utf-8")
+        summary = {"ok": True, "cmd": "overlay", "out": str(out_path), "window": [args.xmin, args.xmax], "maxima": spec["powder"]["maxima"]}
+
+    if args.json:
+        print(json.dumps(summary, ensure_ascii=False))
+    else:
+        print(f"OK  {out_path}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+

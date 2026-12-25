@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "scifig-chemistry-charts"
-version = "2.2.0"
+version = "2.3.0"
 description = "Origin-free declarative scientific figure engine, 9-type chemistry chart asset library, AI agent skill, and Interactive Human-AI GUI Workbench."
 readme = "README.md"
 license = {text = "MIT"}
@@ -42,9 +42,16 @@ Homepage = "https://github.com/qwe4559999/scifig-chemistry-charts"
 Repository = "https://github.com/qwe4559999/scifig-chemistry-charts"
 Issues = "https://github.com/qwe4559999/scifig-chemistry-charts/issues"
 
+[project.optional-dependencies]
+chem = ["rdkit>=2024.3"]
+cif = ["ase>=3.22", "gemmi>=0.6"]
+dev = ["pytest>=8.0", "playwright>=1.45"]
+all = ["rdkit>=2024.3", "ase>=3.22", "gemmi>=0.6", "pytest>=8.0", "playwright>=1.45"]
+
 [project.scripts]
 scifig = "scifig.cli:main"
 scifig-workbench = "scifig.workbench_server:main"
+scifig-mcp = "scifig.mcp_server:main"
 
 [tool.setuptools.packages.find]
 where = ["."]

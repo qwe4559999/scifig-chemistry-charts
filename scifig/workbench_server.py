@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import json
 import mimetypes
+import os
 import socket
 import sys
 import threading
@@ -77,12 +78,25 @@ class WorkbenchHandler(BaseHTTPRequestHandler):
         raw = self.rfile.read(clen)
         return json.loads(raw.decode("utf-8"))
 
+    def _trusted_hosts(self) -> set[str]:
+        port = self.server.server_port
+        allowed = {f"localhost:{port}", f"127.0.0.1:{port}", f"[::1]:{port}"}
+        extra = os.environ.get("SCIFIG_TRUSTED_HOSTS", "")
+        for item in extra.split(","):
+            h = item.strip()
+            if not h:
+                continue
+            allowed.add(h)
+            if ":" not in h or (h.startswith("[") and h.endswith("]")):
+                allowed.add(f"{h}:{port}")
+        return allowed
+
     def _same_origin(self) -> bool:
         host = self.headers.get("Host", "")
         origin = self.headers.get("Origin")
         if (origin and origin != "http://" + host) or (
-            self.server.server_address[0] in ("127.0.0.1", "localhost")
-            and host not in {f"localhost:{self.server.server_port}", f"127.0.0.1:{self.server.server_port}"}
+            self.server.server_address[0] in ("127.0.0.1", "localhost", "::1")
+            and host not in self._trusted_hosts()
         ):
             self.send_error(403)
             return False
@@ -106,6 +120,22 @@ class WorkbenchHandler(BaseHTTPRequestHandler):
         try:
             if desktop.route_get(self, path):
                 return
+            if path == "/openapi.json":
+                self._send_json(_openapi_schema())
+                return
+
+            if path == "/api/diffax/jobs":
+                j = desktop.get_jobs()
+                job_list = []
+                if j is not None:
+                    try:
+                        entries = j.entries()
+                        job_list = list(entries.get("runs", [])) if isinstance(entries, dict) else []
+                    except Exception:
+                        job_list = []
+                self._send_json({"ok": True, "available": j is not None, "jobs": job_list})
+                return
+
             if path == "/api/health":
                 self._send_json({
                     "ok": True,
@@ -174,6 +204,8 @@ class WorkbenchHandler(BaseHTTPRequestHandler):
                     self._send_json({"ok": False, "error": "Missing 'spec' object"}, status=400)
                     return
                 state = bridge.render_state(spec, spec_id=body.get("spec_id"))
+                if body.get("include_image") is False:
+                    state.pop("image_data_url", None)
                 self._send_json(state)
                 return
 
@@ -281,6 +313,35 @@ class WorkbenchHandler(BaseHTTPRequestHandler):
             self._send_json({"ok": False, "error": str(exc)}, status=400)
         except Exception as exc:
             self._send_json({"ok": False, "error": str(exc), "trace": traceback.format_exc(limit=4)}, status=500)
+
+
+def _openapi_schema() -> dict[str, Any]:
+    return {
+        "openapi": "3.1.0",
+        "info": {
+            "title": "SciFigStudio Local Workbench API",
+            "version": __version__,
+            "description": "Local declarative scientific figure rendering, QA, micro-editing, export, and optional addon HTTP API.",
+        },
+        "paths": {
+            "/openapi.json": {"get": {"summary": "OpenAPI 3.1 schema for SciFigStudio Workbench"}},
+            "/api/health": {"get": {"summary": "Server health and version check"}},
+            "/api/catalog": {"get": {"summary": "List specs, themes, palettes, charts, and addon capabilities"}},
+            "/api/spec": {"get": {"summary": "Load and render a spec by id query parameter"}},
+            "/api/render": {"post": {"summary": "Render spec JSON (set include_image=false to omit base64 PNG)"}},
+            "/api/drag": {"post": {"summary": "Reposition a visual handle and re-render"}},
+            "/api/ai-command": {"post": {"summary": "Apply bilingual micro-edit instruction via offline NLU or LLM"}},
+            "/api/auto-fix": {"post": {"summary": "Run deterministic QA collision/clipping repair"}},
+            "/api/save": {"post": {"summary": "Save editable spec copy with auto-numbering"}},
+            "/api/export": {"post": {"summary": "Export SVG, PDF, 600 DPI PNG, spec JSON, or SHA-256 provenance"}},
+            "/api/blind": {"post": {"summary": "Generate a figure directly from a raw data file without reference"}},
+            "/api/diffax/options": {"get": {"summary": "Check optional DIFFaX runner availability and defaults"}},
+            "/api/diffax/jobs": {
+                "get": {"summary": "List recent DIFFaX runs"},
+                "post": {"summary": "Start an async local DIFFaX powder job"},
+            },
+        },
+    }
 
 
 def _find_available_port(host: str, preferred_port: int, max_tries: int = 30) -> int:
